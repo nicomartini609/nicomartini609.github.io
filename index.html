@@ -1,0 +1,522 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Oriel — free face research</title>
+<meta name="description" content="Oriel is a free face research studio. Match photos you hold, on this device.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Newsreader:opsz,wght@6..72,480;6..72,560;6..72,640&family=Outfit:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/dist/face-api.js"></script>
+<style>
+:root {
+  --bg: #101311;
+  --fg: #f3f1ea;
+  --muted: #a8a39a;
+  --faint: #6f6a62;
+  --brass: #c4a574;
+  --brass-dim: rgba(196, 165, 116, 0.15);
+  --line: rgba(243, 241, 234, 0.12);
+  --surface: #1a1d1b;
+  --good: #7d9b7a;
+  --warn: #c9a36a;
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font-family: 'Outfit', system-ui, sans-serif;
+  font-size: 15px;
+  line-height: 1.5;
+  min-height: 100dvh;
+}
+header {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  border-bottom: 1px solid var(--line);
+  background: rgba(16, 19, 17, 0.95);
+  backdrop-filter: blur(12px);
+}
+.header-inner {
+  max-width: 64rem;
+  margin: 0 auto;
+  padding: 0.75rem 1rem 0.5rem;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.logo {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  text-decoration: none;
+  color: inherit;
+}
+.logo-mark {
+  width: 2.25rem;
+  height: 2.25rem;
+  border: 1px solid var(--brass);
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+  color: var(--brass);
+}
+.logo-text {
+  font-family: 'Newsreader', serif;
+  font-size: 1.35rem;
+  letter-spacing: -0.02em;
+}
+.tag { color: var(--faint); font-size: 0.875rem; }
+nav {
+  max-width: 64rem;
+  margin: 0 auto;
+  display: flex;
+  gap: 0.25rem;
+  overflow-x: auto;
+  padding: 0.25rem 0.75rem 0.75rem;
+}
+nav a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 2.75rem;
+  padding: 0 0.85rem;
+  border-radius: 999px;
+  text-decoration: none;
+  color: var(--muted);
+  font-size: 0.875rem;
+  white-space: nowrap;
+}
+nav a.active, nav a:hover { background: var(--brass-dim); color: var(--brass); }
+main { max-width: 64rem; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+.kicker {
+  font-size: 0.75rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--brass);
+  margin: 0 0 0.5rem;
+}
+h1 {
+  font-family: 'Newsreader', serif;
+  font-weight: 560;
+  font-size: clamp(1.75rem, 4vw, 2.4rem);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin: 0 0 0.75rem;
+}
+.lead { color: var(--muted); max-width: 42rem; margin: 0 0 2rem; }
+.panel {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: 1rem;
+  padding: 1.25rem;
+  margin-bottom: 1.5rem;
+}
+.panel h2 {
+  font-family: 'Newsreader', serif;
+  font-size: 1.35rem;
+  margin: 0 0 0.35rem;
+}
+.panel p { color: var(--muted); margin: 0 0 1rem; }
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  padding: 0 1.1rem;
+  border-radius: 999px;
+  border: 1px solid var(--brass);
+  background: var(--brass);
+  color: #1a1612;
+  font-weight: 500;
+  font-size: 0.9rem;
+  cursor: pointer;
+  transition: opacity 0.15s;
+}
+.btn:hover { opacity: 0.92; }
+.btn.ghost {
+  background: transparent;
+  color: var(--brass);
+}
+.file-wrap { position: relative; display: inline-block; }
+.file-wrap input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.probes {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 0.75rem;
+  margin-top: 1rem;
+}
+.probe {
+  border: 1px solid var(--line);
+  border-radius: 0.75rem;
+  overflow: hidden;
+  cursor: pointer;
+  background: #0e110f;
+  transition: border-color 0.15s;
+}
+.probe:hover { border-color: var(--brass); }
+.probe img { width: 100%; aspect-ratio: 3/4; object-fit: cover; display: block; }
+.probe figcaption { padding: 0.5rem 0.65rem; font-size: 0.8rem; }
+.probe .name { font-weight: 500; }
+.probe .cap { color: var(--faint); }
+.status {
+  margin-top: 1rem;
+  padding: 0.75rem 1rem;
+  border-radius: 0.75rem;
+  background: rgba(196, 165, 116, 0.08);
+  color: var(--brass);
+  font-size: 0.875rem;
+  min-height: 2.5rem;
+}
+.status.error { background: rgba(180, 80, 70, 0.12); color: #e8b4ae; }
+.results { margin-top: 1.5rem; }
+.match-card {
+  display: grid;
+  grid-template-columns: 72px 1fr auto;
+  gap: 0.85rem;
+  align-items: center;
+  padding: 0.85rem 0;
+  border-bottom: 1px solid var(--line);
+}
+.match-card img { width: 72px; height: 96px; object-fit: cover; border-radius: 0.5rem; }
+.match-meta .name { font-weight: 500; }
+.match-meta .origin { color: var(--faint); font-size: 0.8rem; }
+.score {
+  font-family: 'Newsreader', serif;
+  font-size: 1.5rem;
+  color: var(--brass);
+}
+.score.strong { color: var(--good); }
+.score.likely { color: var(--brass); }
+.score.possible { color: var(--warn); }
+.score.weak { color: var(--faint); }
+.features {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 1rem;
+  margin-top: 2rem;
+}
+.feature {
+  padding: 1rem;
+  border: 1px solid var(--line);
+  border-radius: 0.85rem;
+}
+.feature h3 { margin: 0 0 0.35rem; font-size: 1rem; font-weight: 500; }
+.feature p { margin: 0; color: var(--muted); font-size: 0.875rem; }
+.hidden { display: none; }
+canvas { display: none; }
+@media (max-width: 640px) {
+  .match-card { grid-template-columns: 60px 1fr auto; }
+}
+</style>
+</head>
+<body>
+<header>
+  <div class="header-inner">
+    <a class="logo" href="#search">
+      <span class="logo-mark">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><path d="m14.31 8 5.74 9.94"/><path d="M9.69 8h11.48"/><path d="m7.38 12 5.74-9.94"/><path d="M9.69 16 3.95 6.06"/><path d="M14.31 16H2.83"/><path d="m16.62 12-5.74 9.94"/></svg>
+      </span>
+      <span class="logo-text">Oriel</span>
+    </a>
+    <span class="tag">Free · on this device</span>
+  </div>
+  <nav>
+    <a href="#search" class="active" data-tab="search">Search</a>
+    <a href="#library" data-tab="library">Library</a>
+    <a href="#dossier" data-tab="dossier">Dossier</a>
+  </nav>
+</header>
+<main>
+  <section id="search">
+    <p class="kicker">Private face studio</p>
+    <h1>The matching software, without the paid index.</h1>
+    <p class="lead">Commercial face search sells access to a private index of public photos. Oriel keeps the useful part — detection, a numeric face code, ranked scores — and runs it free, in this browser, on a practice deck plus photos you add.</p>
+    <div class="panel">
+      <h2>Match a face you already hold</h2>
+      <p>Oriel compares it with the practice deck and photos in your library. Nothing is sent away to be identified.</p>
+      <div class="file-wrap">
+        <button class="btn" type="button">Add a photo</button>
+        <input type="file" id="probeInput" accept="image/*">
+      </div>
+      <div class="status" id="status">Models load on first use. Ready when you add a photo.</div>
+      <div class="probes" id="probes"></div>
+      <div class="results hidden" id="results"></div>
+    </div>
+    <div class="features">
+      <div class="feature">
+        <h3>On device</h3>
+        <p>A probe photo becomes a face code in the browser. Your library never has to leave this device.</p>
+      </div>
+      <div class="feature">
+        <h3>Ranked, not guessed</h3>
+        <p>Scores come from distance between face codes. Weak pairs are held back instead of dressed up as hits.</p>
+      </div>
+      <div class="feature">
+        <h3>Notes, not a manhunt</h3>
+        <p>The dossier writes a brief from text you paste. It will not invent accounts, addresses, or a public-web identity.</p>
+      </div>
+    </div>
+  </section>
+  <section id="library" class="hidden">
+    <p class="kicker">Your library</p>
+    <h1>Photos you add stay here.</h1>
+    <p class="lead">Descriptors are computed once and kept in localStorage. Clear anytime.</p>
+    <div class="panel">
+      <div id="libraryList"></div>
+      <button class="btn ghost" id="clearLibrary" type="button" style="margin-top:1rem;">Clear library</button>
+    </div>
+  </section>
+  <section id="dossier" class="hidden">
+    <p class="kicker">Research brief</p>
+    <h1>Write from notes you already hold.</h1>
+    <p class="lead">Paste any notes. Oriel will not invent external identities.</p>
+    <div class="panel">
+      <textarea id="notes" rows="8" style="width:100%;background:#0e110f;color:var(--fg);border:1px solid var(--line);border-radius:0.75rem;padding:0.75rem;font:inherit;" placeholder="Paste research notes here…"></textarea>
+      <button class="btn" id="makeBrief" type="button" style="margin-top:0.75rem;">Write brief</button>
+      <div id="brief" style="margin-top:1rem;white-space:pre-wrap;color:var(--muted);"></div>
+    </div>
+  </section>
+</main>
+<canvas id="canvas"></canvas>
+<script>
+const DECK = [
+  { id: 'mira-a', personId: 'mira', name: 'Mira Calder', caption: 'Studio', file: 'https://images.unsplash.com/photo-1544005313-94ddf0286df2?w=400&q=80', probe: false },
+  { id: 'mira-b', personId: 'mira', name: 'Mira Calder', caption: 'Window light', file: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?w=400&q=80', probe: true },
+  { id: 'jonah-a', personId: 'jonah', name: 'Jonah Ell', caption: 'Studio', file: 'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?w=400&q=80', probe: false },
+  { id: 'jonah-b', personId: 'jonah', name: 'Jonah Ell', caption: 'Cafe light', file: 'https://images.unsplash.com/photo-1500648767791-00dcc994a43e?w=400&q=80', probe: true },
+  { id: 'amina-a', personId: 'amina', name: 'Amina Darwish', caption: 'Studio', file: 'https://images.unsplash.com/photo-1529626455594-4ff0802cfb7e?w=400&q=80', probe: false },
+  { id: 'amina-b', personId: 'amina', name: 'Amina Darwish', caption: 'Soft shade', file: 'https://images.unsplash.com/photo-1494790108377-be9c29b29330?w=400&q=80', probe: true },
+  { id: 'kenji-a', personId: 'kenji', name: 'Kenji Arai', caption: 'Studio', file: 'https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?w=400&q=80', probe: false },
+  { id: 'kenji-b', personId: 'kenji', name: 'Kenji Arai', caption: 'Office', file: 'https://images.unsplash.com/photo-1472099645785-5658abf4ff4e?w=400&q=80', probe: true }
+];
+const MODEL_URL = 'https://cdn.jsdelivr.net/npm/@vladmandic/face-api@1.7.14/model';
+let modelsLoaded = false;
+let deckDescriptors = null;
+const statusEl = document.getElementById('status');
+const resultsEl = document.getElementById('results');
+const probesEl = document.getElementById('probes');
+function setStatus(msg, isError = false) {
+  statusEl.textContent = msg;
+  statusEl.className = 'status' + (isError ? ' error' : '');
+}
+async function loadModels() {
+  if (modelsLoaded) return;
+  setStatus('Loading face models…');
+  try {
+    if (typeof faceapi === 'undefined') {
+      throw new Error('Face detection library failed to load. Refresh the page.');
+    }
+    await Promise.all([
+      faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL),
+      faceapi.nets.faceLandmark68Net.loadFromUri(MODEL_URL),
+      faceapi.nets.faceRecognitionNet.loadFromUri(MODEL_URL)
+    ]);
+    modelsLoaded = true;
+    setStatus('Models ready.');
+  } catch (e) {
+    setStatus(e.message || 'Could not load models. Check connection and refresh.', true);
+    throw e;
+  }
+}
+function loadImage(src) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.crossOrigin = 'anonymous';
+    img.onload = () => resolve(img);
+    img.onerror = () => reject(new Error('Image could not be read.'));
+    img.src = src;
+  });
+}
+async function detect(img) {
+  await loadModels();
+  const options = new faceapi.TinyFaceDetectorOptions({ inputSize: 416, scoreThreshold: 0.3 });
+  const detections = await faceapi.detectAllFaces(img, options).withFaceLandmarks().withFaceDescriptors();
+  return detections
+    .map(d => ({
+      box: d.detection.box,
+      score: d.detection.score,
+      descriptor: Array.from(d.descriptor)
+    }))
+    .sort((a, b) => (b.box.width * b.box.height) - (a.box.width * a.box.height));
+}
+function euclidean(a, b) {
+  let sum = 0;
+  for (let i = 0; i < Math.min(a.length, b.length); i++) {
+    const d = a[i] - b[i];
+    sum += d * d;
+  }
+  return Math.sqrt(sum);
+}
+function toScore(dist) {
+  if (dist <= 0.42) return Math.round(88 + (1 - dist / 0.42) * 11);
+  if (dist <= 0.62) return Math.round(88 - ((dist - 0.42) / 0.2) * 22);
+  return Math.round(66 * (1 - Math.min(1, (dist - 0.62) / 0.5)));
+}
+function band(score) {
+  if (score >= 88) return 'Strong';
+  if (score >= 74) return 'Likely';
+  if (score >= 66) return 'Possible';
+  return 'Weak';
+}
+async function ensureDeck() {
+  if (deckDescriptors) return deckDescriptors;
+  const cached = localStorage.getItem('oriel-deck-v1');
+  if (cached) {
+    try {
+      const parsed = JSON.parse(cached);
+      if (Array.isArray(parsed) && parsed.length === DECK.length) {
+        deckDescriptors = parsed;
+        return deckDescriptors;
+      }
+    } catch {}
+  }
+  setStatus('Preparing practice deck (first time only)…');
+  const out = [];
+  for (let i = 0; i < DECK.length; i++) {
+    setStatus(`Indexing practice deck ${i + 1}/${DECK.length}…`);
+    const img = await loadImage(DECK[i].file);
+    const faces = await detect(img);
+    if (faces[0]) {
+      out.push({ ...DECK[i], descriptor: faces[0].descriptor, origin: 'Practice deck' });
+    }
+  }
+  if (out.length === DECK.length) {
+    localStorage.setItem('oriel-deck-v1', JSON.stringify(out.map(d => ({ id: d.id, descriptor: d.descriptor }))));
+  }
+  deckDescriptors = out;
+  setStatus('Practice deck ready.');
+  return deckDescriptors;
+}
+function getLibrary() {
+  try {
+    return JSON.parse(localStorage.getItem('oriel-library') || '[]');
+  } catch { return []; }
+}
+function saveLibrary(lib) {
+  localStorage.setItem('oriel-library', JSON.stringify(lib));
+}
+async function matchAgainst(probeDesc, excludeId) {
+  const deck = await ensureDeck();
+  const library = getLibrary().map(item => ({
+    ...item,
+    origin: 'Your library',
+    personId: item.id
+  }));
+  const all = [...deck, ...library].filter(x => x.id !== excludeId && x.descriptor?.length === 128);
+  const scored = all.map(item => {
+    const dist = euclidean(probeDesc, item.descriptor);
+    const score = toScore(dist);
+    return { ...item, distance: dist, score, band: band(score) };
+  }).sort((a, b) => a.distance - b.distance);
+  return scored.filter(x => x.distance <= 0.75).slice(0, 8);
+}
+function renderResults(matches) {
+  if (!matches.length) {
+    resultsEl.innerHTML = '<p style="color:var(--muted)">No strong matches in the practice deck or your library.</p>';
+    resultsEl.classList.remove('hidden');
+    return;
+  }
+  resultsEl.innerHTML = matches.map(m => `
+    <div class="match-card">
+      <img src="${m.file || m.dataUrl || ''}" alt="">
+      <div class="match-meta">
+        <div class="name">${m.name || 'Added photo'}</div>
+        <div class="origin">${m.origin} · ${m.caption || ''} · ${m.band}</div>
+      </div>
+      <div class="score ${m.band.toLowerCase()}">${m.score}</div>
+    </div>
+  `).join('');
+  resultsEl.classList.remove('hidden');
+}
+async function runProbe(src, label = 'Your photo') {
+  try {
+    setStatus('Reading photo…');
+    const img = await loadImage(src);
+    setStatus('Detecting face…');
+    const faces = await detect(img);
+    if (!faces.length) {
+      setStatus('No face found. Try a clearer frontal photo.', true);
+      return;
+    }
+    setStatus('Matching against practice deck and library…');
+    const matches = await matchAgainst(faces[0].descriptor);
+    renderResults(matches);
+    setStatus(`Found ${matches.length} ranked match${matches.length === 1 ? '' : 'es'}.`);
+    const lib = getLibrary();
+    lib.unshift({
+      id: 'user-' + Date.now(),
+      label,
+      dataUrl: src.startsWith('data:') ? src : null,
+      descriptor: faces[0].descriptor,
+      note: new Date().toLocaleString()
+    });
+    if (lib.length > 20) lib.pop();
+    saveLibrary(lib);
+  } catch (e) {
+    console.error(e);
+    setStatus(e.message || 'Something went wrong. Try another photo.', true);
+  }
+}
+function renderProbes() {
+  probesEl.innerHTML = DECK.filter(d => d.probe).map(d => `
+    <figure class="probe" data-src="${d.file}" data-name="${d.name}">
+      <img src="${d.file}" alt="${d.name}">
+      <figcaption>
+        <div class="name">${d.name.split(' ')[0]}</div>
+        <div class="cap">${d.caption}</div>
+      </figcaption>
+    </figure>
+  `).join('');
+  probesEl.querySelectorAll('.probe').forEach(el => {
+    el.addEventListener('click', () => runProbe(el.dataset.src, el.dataset.name));
+  });
+}
+function renderLibrary() {
+  const lib = getLibrary();
+  const list = document.getElementById('libraryList');
+  if (!lib.length) {
+    list.innerHTML = '<p style="color:var(--muted)">No photos added yet.</p>';
+    return;
+  }
+  list.innerHTML = lib.map(item => `<div style="padding:0.5rem 0;border-bottom:1px solid var(--line)">${item.label || 'Photo'} · ${item.note || ''}</div>`).join('');
+}
+document.getElementById('probeInput').addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = () => runProbe(reader.result, file.name);
+  reader.readAsDataURL(file);
+  e.target.value = '';
+});
+document.getElementById('clearLibrary').addEventListener('click', () => {
+  localStorage.removeItem('oriel-library');
+  renderLibrary();
+});
+document.getElementById('makeBrief').addEventListener('click', () => {
+  const notes = document.getElementById('notes').value.trim();
+  const brief = document.getElementById('brief');
+  if (!notes) {
+    brief.textContent = 'Add notes first.';
+    return;
+  }
+  brief.textContent = `Research brief (local only)\n\n${notes}\n\n— Generated on this device from your notes. No external lookup.`;
+});
+document.querySelectorAll('nav a').forEach(a => {
+  a.addEventListener('click', (e) => {
+    e.preventDefault();
+    document.querySelectorAll('nav a').forEach(x => x.classList.remove('active'));
+    a.classList.add('active');
+    document.querySelectorAll('main > section').forEach(s => s.classList.add('hidden'));
+    document.getElementById(a.dataset.tab).classList.remove('hidden');
+    if (a.dataset.tab === 'library') renderLibrary();
+  });
+});
+renderProbes();
+setStatus('Ready. Add a photo or click a practice probe.');
+</script>
+</body>
+</html>
